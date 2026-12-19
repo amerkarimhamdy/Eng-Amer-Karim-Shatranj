@@ -63,7 +63,7 @@ window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(
 var cv=document.getElementById("board"),S=cv.getContext("2d");
 var W=900,H=620;cv.width=W;cv.height=H;
 
-var BS=Math.min(W,H)*0.62, BX=(W-BS)/2, BY=(H-BS)/2-10, SQ=BS/8;
+var BS=Math.min(W,H)*0.86, BX=(W-BS)/2, BY=(H-BS)/2-6, SQ=BS/8;
 var FILES=["a","b","c","d","e","f","g","h"];
 var pieces=[], moves=0, turn="w", log=[], lampOn=true, drag=null, dragPos=null, lastMove="—";
 
@@ -162,9 +162,9 @@ function drawScene(){
     S.fillStyle=p.c==="w"?"#efe3cc":"#3a2a1c";
     S.strokeStyle=p.c==="w"?"#8a7350":"#120c06";
     S.lineWidth=2;
-    S.beginPath();S.arc(px,py,SQ*0.30,0,6.284);S.fill();S.stroke();
+    S.beginPath();S.arc(px,py,SQ*0.36,0,6.284);S.fill();S.stroke();
     S.fillStyle=p.c==="w"?"#3a2a1c":"#e8dcc4";
-    S.font=Math.round(SQ*0.42)+"px serif";S.textAlign="center";S.textBaseline="middle";
+    S.font=Math.round(SQ*0.50)+"px serif";S.textAlign="center";S.textBaseline="middle";
     S.fillText(GLYPH[p.t],px,py+2);
     S.textAlign="start";S.textBaseline="alphabetic";
   }
