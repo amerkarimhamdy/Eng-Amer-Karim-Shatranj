@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eng Amer Karim — شطرنج | رقعة خشب على ترابيزة بالليل</title>
+<style>
+:root{--bg:#0b0908;--ink:#f3ead9;--mut:#b3a48c;--acc:#d9a45c;--line:#2a221b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,sans-serif;line-height:1.7}
+header{position:sticky;top:0;z-index:9;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:rgba(11,9,8,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.brand{font-weight:700}.brand small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:14px;padding:6px 11px;border-radius:999px;border:1px solid transparent}
+nav a:hover{border-color:var(--acc);color:var(--acc)}
+main{max-width:1080px;margin:0 auto;padding:18px}
+section{margin:26px 0}
+h1{font-size:clamp(26px,5vw,42px);margin:8px 0 6px}
+h2{font-size:20px;margin:0 0 10px;color:var(--acc)}
+p.lead{color:var(--mut);margin:0 0 14px;max-width:62ch}
+.stage{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#120e0b}
+canvas#board{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+.hud{position:absolute;inset-inline:0;bottom:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px}
+.hud span{background:rgba(18,14,11,.86);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mut)}
+.hud b{color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;cursor:pointer;border-radius:999px;padding:8px 16px;border:1px solid var(--acc);background:transparent;color:var(--acc)}
+button:hover{background:var(--acc);color:#1a1208}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:280px;overflow:auto}
+.log li{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:14px;color:var(--mut)}
+.log li b{color:var(--ink)}
+.about{color:var(--mut);max-width:66ch}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;padding:18px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Eng Amer Karim<small>شطرنج — رقعة خشب</small></div>
+  <nav><a href="#board-sec">الرقعة</a><a href="#state-sec">الملخص</a><a href="#log-sec">السجل</a><a href="#about-sec">عن الموقع</a></nav>
+</header>
+<main>
+<section id="board-sec">
+  <h1>شطرنج</h1>
+  <p class="lead">رقعة شطرنج خشب على ترابيزة في أوضة هادية بالليل. اسحب أي قطعة لمربع — لو الحركة مسموحة القطعة تروح، ولو ممنوعة ترجع مكانها. Esc يطفي النور.</p>
+  <div class="stage">
+    <canvas id="board"></canvas>
+    <div class="hud"><span>حركات: <b id="hudMoves" data-v="0">0</b></span><span>الدور: <b id="hudTurn">أبيض</b></span><span>آخر حركة: <b id="hudLast">—</b></span><span>القطع: <b id="hudPieces" data-v="0">0</b></span><span>النور: <b id="hudLamp">شغال</b></span></div>
+  </div>
+  <div class="row"><button id="btnReset">ابدأ من جديد</button><button id="btnLamp">النور</button></div>
+</section>
+<section id="state-sec">
+  <h2>الملخص</h2>
+  <p class="lead">عدد الحركات اللي اتعملت فعلاً، والدور لمين.</p>
+  <p class="lead">حركات <b id="stateMoves">0</b> — الدور <b id="stateTurn">أبيض</b>.</p>
+</section>
+<section id="log-sec"><h2>السجل</h2><ul class="log" id="logList"></ul></section>
+<section id="about-sec"><h2>عن الموقع</h2><p class="about">القطع بتتحرك بقواعد حقيقية: الجمل بيروح مربع بعيد بالشكل المعوج، الرخ مستقيم، الفيل بالقطر، الملك خطوة، البيادق خطوة لقدام. الحركة الممنوعة مش بتتحسب خالص — القطعة بترجع مكانها والعداد ما بيتحركش. السجل بيكتب كل حركة اتعملت.</p></section>
+</main>
+<footer>Eng Amer Karim — صُنع بالليل</footer>
+<script>
+window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message));});
+(function(){
+var cv=document.getElementById("board"),S=cv.getContext("2d");
+var W=900,H=620;cv.width=W;cv.height=H;
+
+var BS=Math.min(W,H)*0.62, BX=(W-BS)/2, BY=(H-BS)/2-10, SQ=BS/8;
+var FILES=["a","b","c","d","e","f","g","h"];
+var pieces=[], moves=0, turn="w", log=[], lampOn=true, drag=null, dragPos=null, lastMove="—";
+
+var GLYPH={r:"♜",n:"♞",b:"♝",q:"♛",k:"♚",p:"♟"};
+var NAMES={r:"رخ",n:"جمل",b:"فيل",q:"وزير",k:"ملك",p:"بيدق"};
+
+function setup(){
+  pieces=[];
+  var back=["r","n","b","q","k","b","n","r"];
+  for(var i=0;i<8;i++){
+    pieces.push({t:back[i],c:"b",x:i,y:0});
+    pieces.push({t:"p",c:"b",x:i,y:1});
+    pieces.push({t:"p",c:"w",x:i,y:6});
+    pieces.push({t:back[i],c:"w",x:i,y:7});
+  }
+  moves=0;turn="w";log=[];lastMove="—";
+}
+setup();
+
+function at(x,y){ for(var i=0;i<pieces.length;i++){var p=pieces[i]; if(p.x===x&&p.y===y) return p;} return null; }
+function sqName(x,y){ return FILES[x]+(8-y); }
+function inBoard(x,y){ return x>=0&&x<8&&y>=0&&y<8; }
+function pathClear(fx,fy,tx,ty){
+  var dx=Math.sign(tx-fx),dy=Math.sign(ty-fy);
+  var x=fx+dx,y=fy+dy;
+  while(x!==tx||y!==ty){ if(at(x,y)) return false; x+=dx;y+=dy; }
+  return true;
+}
+function canMove(p,tx,ty){
+  if(!inBoard(tx,ty)) return false;
+  if(tx===p.x&&ty===p.y) return false;
+  var target=at(tx,ty);
+  if(target&&target.c===p.c) return false;
+  var dx=tx-p.x, dy=ty-p.y, adx=Math.abs(dx), ady=Math.abs(dy);
+  switch(p.t){
+    case "p":
+      var dir=p.c==="w"?-1:1;
+      if(dx===0&&dy===dir&&!target) return true;
+      if(dx===0&&dy===2*dir&&!target&&p.y===(p.c==="w"?6:1)&&!at(p.x,p.y+dir)) return true;
+      if(adx===1&&dy===dir&&target&&target.c!==p.c) return true;
+      return false;
+    case "r": return (dx===0||dy===0)&&pathClear(p.x,p.y,tx,ty);
+    case "n": return (adx===2&&ady===1)||(adx===1&&ady===2);
+    case "b": return adx===ady&&pathClear(p.x,p.y,tx,ty);
+    case "q": return ((dx===0||dy===0)||adx===ady)&&pathClear(p.x,p.y,tx,ty);
+    case "k": return adx<=1&&ady<=1;
+  }
+  return false;
+}
+
+function drawScene(){
+  var wg=S.createLinearGradient(0,0,0,H);
+  wg.addColorStop(0,"#241b14");wg.addColorStop(0.6,"#181110");wg.addColorStop(1,"#0d0907");
+  S.fillStyle=wg;S.fillRect(0,0,W,H);
+  S.strokeStyle="rgba(255,220,170,.035)";S.lineWidth=2;
+  for(var i=0;i<24;i++){var x=i*W/24;S.beginPath();S.moveTo(x,0);S.lineTo(x,H*0.84);S.stroke();}
+  var fg=S.createLinearGradient(0,H*0.84,0,H);
+  fg.addColorStop(0,"#2a1c12");fg.addColorStop(1,"#0a0705");
+  S.fillStyle=fg;S.fillRect(0,H*0.84,W,H*0.16);
+  /* lamp */
+  var lx=W*0.88,ly=H*0.09;
+  S.strokeStyle="#2c211a";S.lineWidth=3;S.beginPath();S.moveTo(lx,0);S.lineTo(lx,ly);S.stroke();
+  var shg=S.createLinearGradient(lx-44,0,lx+44,0);
+  shg.addColorStop(0,"#241a12");shg.addColorStop(0.45,"#5c4430");shg.addColorStop(1,"#241a12");
+  S.fillStyle=shg;S.beginPath();S.moveTo(lx-44,ly+28);S.lineTo(lx+44,ly+28);S.lineTo(lx+20,ly-2);S.lineTo(lx-20,ly-2);S.closePath();S.fill();
+  if(lampOn){
+    var lg=S.createRadialGradient(lx,ly+30,6,lx,ly+30,W*0.50);
+    lg.addColorStop(0,"rgba(255,208,140,.26)");lg.addColorStop(0.5,"rgba(255,190,110,.09)");lg.addColorStop(1,"rgba(255,190,110,0)");
+    S.fillStyle=lg;S.beginPath();S.moveTo(lx-20,ly+28);S.lineTo(lx+20,ly+28);S.lineTo(lx+W*0.16,H);S.lineTo(lx-W*0.40,H);S.closePath();S.fill();
+    S.fillStyle="#ffe7b8";S.beginPath();S.ellipse(lx,ly+27,17,6,0,0,6.284);S.fill();
+  }
+  /* table */
+  S.fillStyle="rgba(0,0,0,.45)";
+  S.beginPath();S.ellipse(W*0.5,BY+BS+22,BS*0.62,18,0,0,6.284);S.fill();
+  var tg=S.createLinearGradient(0,BY-30,0,BY+BS+40);
+  tg.addColorStop(0,"#6b4a2a");tg.addColorStop(1,"#3a2512");
+  S.fillStyle=tg;S.fillRect(BX-46,BY-30,BS+92,BS+66);
+  /* board squares */
+  for(var y=0;y<8;y++){
+    for(var x2=0;x2<8;x2++){
+      S.fillStyle=((x2+y)%2===0)?"#d9c7a3":"#6b4a2a";
+      S.fillRect(BX+x2*SQ,BY+y*SQ,SQ,SQ);
+    }
+  }
+  S.strokeStyle="rgba(30,18,8,.6)";S.lineWidth=3;S.strokeRect(BX,BY,BS,BS);
+  /* coordinates */
+  S.fillStyle="rgba(240,230,210,.35)";S.font="11px Tahoma";
+  for(var f=0;f<8;f++){S.fillText(FILES[f],BX+f*SQ+4,BY+BS+16);S.fillText(String(8-f),BX-16,BY+f*SQ+14);}
+  /* pieces */
+  for(var pi=0;pi<pieces.length;pi++){
+    var p=pieces[pi];
+    var px=BX+p.x*SQ+SQ/2, py=BY+p.y*SQ+SQ/2;
+    if(drag===p&&dragPos){px=dragPos.x;py=dragPos.y;}
+    S.fillStyle="rgba(0,0,0,.30)";
+    S.beginPath();S.ellipse(px,py+SQ*0.30,SQ*0.28,SQ*0.10,0,0,6.284);S.fill();
+    S.fillStyle=p.c==="w"?"#efe3cc":"#3a2a1c";
+    S.strokeStyle=p.c==="w"?"#8a7350":"#120c06";
+    S.lineWidth=2;
+    S.beginPath();S.arc(px,py,SQ*0.30,0,6.284);S.fill();S.stroke();
+    S.fillStyle=p.c==="w"?"#3a2a1c":"#e8dcc4";
+    S.font=Math.round(SQ*0.42)+"px serif";S.textAlign="center";S.textBaseline="middle";
+    S.fillText(GLYPH[p.t],px,py+2);
+    S.textAlign="start";S.textBaseline="alphabetic";
+  }
+}
+
+function render(){
+  try{ drawScene(); }catch(e){ window.__errs.push("draw:"+e.message); }
+  var hm=document.getElementById("hudMoves");
+  hm.textContent=moves;hm.setAttribute("data-v",String(moves));
+  document.getElementById("hudTurn").textContent=turn==="w"?"أبيض":"أسود";
+  document.getElementById("hudLast").textContent=lastMove;
+  var hp=document.getElementById("hudPieces");
+  hp.textContent=pieces.length;hp.setAttribute("data-v",String(pieces.length));
+  document.getElementById("hudLamp").textContent=lampOn?"شغال":"مطفي";
+  document.getElementById("stateMoves").textContent=moves;
+  document.getElementById("stateTurn").textContent=turn==="w"?"أبيض":"أسود";
+  var lg=document.getElementById("logList");
+  lg.innerHTML="";
+  for(var j=log.length-1;j>=0;j--){
+    var li=document.createElement("li");
+    var a=document.createElement("b");a.textContent=log[j].txt;
+    var b=document.createElement("span");b.textContent=log[j].who;
+    li.appendChild(a);li.appendChild(b);lg.appendChild(a&&li);
+  }
+}
+
+var AC=null;
+function knock(){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    var t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+    o.type="triangle";o.frequency.setValueAtTime(320,t);
+    o.frequency.exponentialRampToValueAtTime(120,t+0.12);
+    g.gain.setValueAtTime(0.10,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.19);
+  }catch(e){ window.__errs.push("audio:"+e.message); }
+}
+
+function toCanvas(e){
+  var r=cv.getBoundingClientRect();
+  return [(e.clientX-r.left)*(W/r.width),(e.clientY-r.top)*(H/r.height)];
+}
+function squareAt(p){
+  var x=Math.floor((p[0]-BX)/SQ), y=Math.floor((p[1]-BY)/SQ);
+  if(!inBoard(x,y)) return null;
+  return {x:x,y:y};
+}
+cv.addEventListener("pointerdown",function(e){
+  var p=toCanvas(e), sq=squareAt(p);
+  if(!sq) return;
+  var pc=at(sq.x,sq.y);
+  if(pc&&pc.c===turn){
+    drag=pc;dragPos={x:p[0],y:p[1]};
+    try{cv.setPointerCapture(e.pointerId);}catch(err){}
+    render();
+  }
+});
+cv.addEventListener("pointermove",function(e){
+  if(!drag) return;
+  var p=toCanvas(e);dragPos={x:p[0],y:p[1]};render();
+});
+cv.addEventListener("pointerup",function(e){
+  if(!drag) return;
+  var pc=drag, p=toCanvas(e);
+  drag=null;dragPos=null;
+  var sq=squareAt(p);
+  if(sq&&canMove(pc,sq.x,sq.y)){
+    var from=sqName(pc.x,pc.y), to=sqName(sq.x,sq.y);
+    var cap=at(sq.x,sq.y);
+    if(cap) pieces.splice(pieces.indexOf(cap),1);
+    pc.x=sq.x;pc.y=sq.y;
+    moves++;
+    lastMove=from+" ← "+to;
+    log.push({txt:NAMES[pc.t]+" "+from+" ← "+to+(cap?" ×":""),who:turn==="w"?"أبيض":"أسود"});
+    turn=(turn==="w")?"b":"w";
+    knock();
+  }
+  render();
+});
+cv.addEventListener("pointercancel",function(){drag=null;dragPos=null;render();});
+window.addEventListener("keydown",function(e){ if(e.key==="Escape"){ lampOn=!lampOn; render(); } });
+document.getElementById("btnReset").addEventListener("click",function(){ setup(); render(); });
+document.getElementById("btnLamp").addEventListener("click",function(){lampOn=!lampOn;render();});
+
+window.__shatranj={state:function(){
+  return {moves:moves,
+    hudMoves:+document.getElementById("hudMoves").getAttribute("data-v"),
+    turn:turn==="w"?"w":"b",
+    hudTurn:document.getElementById("hudTurn").textContent,
+    pieces:pieces.length,hudPieces:+document.getElementById("hudPieces").getAttribute("data-v"),
+    logRows:document.querySelectorAll("#logList li").length,
+    stateMoves:+document.getElementById("stateMoves").textContent,
+    lastMove:lastMove,lampOn:lampOn};
+}};
+render();
+})();
+</script>
+</body>
+</html>
